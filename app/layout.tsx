@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Estedad, Vazirmatn, JetBrains_Mono } from "next/font/google";
+import { TeacherBot } from "@/components/teacher-bot/TeacherBot";
 import "./globals.css";
 
 // Display: Estedad — crisp geometric Persian sans for headings, numbers and UI accents.
@@ -43,7 +44,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       dir="rtl"
       className={`${estedad.variable} ${vazirmatn.variable} ${mono.variable} h-full antialiased`}
     >
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        {children}
+        <TeacherBot />
+      </body>
     </html>
   );
 }

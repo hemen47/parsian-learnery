@@ -87,7 +87,12 @@ button,
   font-variant-numeric: tabular-nums;
 }
 
-/* Grain overlay — gives the clay world a printed, tactile finish */
+/* Grain overlay — gives the clay world a printed, tactile finish.
+ * isolate: the multiply blend only has to mix with the (opaque) background itself,
+ * not with everything else on the page. */
+.grain {
+  isolation: isolate;
+}
 .grain::after {
   content: "";
   position: absolute;

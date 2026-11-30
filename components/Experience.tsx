@@ -1,16 +1,26 @@
 "use client";
 
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
-import { LessonView } from "@/components/lesson/LessonView";
-import { WorldTransition } from "@/components/transition/WorldTransition";
-import { CourseStage } from "@/components/world-a/CourseStage";
 import { DisciplineStage } from "@/components/world-a/DisciplineStage";
 import { SoftBackground } from "@/components/world-a/SoftBackground";
-import { CircuitBackdrop } from "@/components/world-b/CircuitBackdrop";
-import { PcbRoadmap } from "@/components/world-b/PcbRoadmap";
 import { disciplines } from "@/lib/data";
+import { whenIdle } from "@/lib/idle";
 import { useProgress } from "@/lib/progress";
+
+// Everything past the first screen ships in its own chunks, fetched once the
+// first screen is idle (see the effect below) so they are ready before needed.
+const loadCourseStage = () => import("@/components/world-a/CourseStage");
+const loadWorldTransition = () => import("@/components/transition/WorldTransition");
+const loadCircuitBackdrop = () => import("@/components/world-b/CircuitBackdrop");
+const loadPcbRoadmap = () => import("@/components/world-b/PcbRoadmap");
+const loadLessonView = () => import("@/components/lesson/LessonView");
+const CourseStage = dynamic(() => loadCourseStage().then((m) => m.CourseStage));
+const WorldTransition = dynamic(() => loadWorldTransition().then((m) => m.WorldTransition), { ssr: false });
+const CircuitBackdrop = dynamic(() => loadCircuitBackdrop().then((m) => m.CircuitBackdrop));
+const PcbRoadmap = dynamic(() => loadPcbRoadmap().then((m) => m.PcbRoadmap));
+const LessonView = dynamic(() => loadLessonView().then((m) => m.LessonView));
 
 type Stage = "disciplines" | "courses" | "roadmap" | "lesson";
 type Nav = { stage: Stage; lessonId?: string };
@@ -33,6 +43,14 @@ export function Experience() {
       /* history unavailable */
     }
   }, []);
+
+  useEffect(
+    () =>
+      whenIdle(() => {
+        for (const load of [loadCourseStage, loadWorldTransition, loadCircuitBackdrop, loadPcbRoadmap, loadLessonView]) load().catch(() => {});
+      }, 3000),
+    [],
+  );
 
   useEffect(() => {
     window.history.replaceState({ stage: "disciplines" } satisfies Nav, "");

@@ -36,6 +36,20 @@ const SPREAD = 0.6;
 
 const clamp1 = (v: number) => Math.min(Math.abs(v), 1.6);
 
+/** A soft shadow under the whole scene (replaces a CSS drop-shadow on the scene box). */
+export type SceneShadow = { y: number; blur: number; color: string; opacity: number };
+
+/** Warm the browser cache for a scene's bitmaps so a scene entering the wheel shows at once. */
+export function preloadScene(id: DisciplineId) {
+  for (const it of sceneItems[id]) {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = it.src;
+    img.decode?.().catch(() => {});
+    if (it.parts) new Image().src = it.parts;
+  }
+}
+
 /**
  * One object of a scene, driven by two values:
  *  - travel: distance of the scene from the carousel centre, in slots. Items
@@ -44,6 +58,11 @@ const clamp1 = (v: number) => Math.min(Math.abs(v), 1.6);
  *  - stack:  0 → 1 once the scene has landed. Items slide together and overlap
  *    into one composition, the farthest ones landing last.
  * Back items stay softly blurred even when stacked.
+ *
+ * Layering, outside in: position (x/y/scale) → idle loop → blur → bitmap.
+ * The blur sits *inside* the idle loop so, while the scene rests, the loop only
+ * moves an already-blurred layer instead of re-blurring it every frame.
+ * With `shadow`, the same object is drawn as a blurred silhouette instead.
  */
 function Item({
   item,
@@ -53,6 +72,7 @@ function Item({
   pull,
   frame,
   focus,
+  shadow,
 }: {
   item: SceneItem;
   index: number;
@@ -61,6 +81,7 @@ function Item({
   pull: number;
   frame: { w: number; h: number };
   focus: boolean;
+  shadow?: SceneShadow;
 }) {
   const reduce = useReducedMotion();
   const cx = item.x + item.w / 2 - 0.5;
@@ -93,7 +114,8 @@ function Item({
   const filter = useTransform([travel, stack], ([t, s]: number[]) => {
     const rest = Math.max(0, back - 0.4) * (3 + s * 2); // back items: soft when stacked, softer still on the way
     const b = rest + clamp1(t) * (0.5 + back * 6);
-    return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`;
+    // 0.1 px steps: invisible, but the layer is only re-blurred when the value really changes
+    return b < 0.05 ? "none" : `blur(${b.toFixed(1)}px)`;
   });
 
   const idle = IDLE[item.idle];
@@ -102,19 +124,41 @@ function Item({
   return (
     <motion.div
       className="absolute"
-      style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, width: `${item.w * 100}%`, height: `${item.h * 100}%`, x, y, scale, filter }}
+      style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, width: `${item.w * 100}%`, height: `${item.h * 100}%`, x, y, scale }}
     >
-      <motion.img
-        src={item.src}
-        alt=""
-        draggable={false}
-        decoding="async"
-        className="pointer-events-none block size-full select-none"
-        style={{ transformOrigin: idle.origin }}
+      <motion.div
+        className="size-full"
+        // a layer of its own only while the loop runs (scene centred, at rest, full scale),
+        // so its content is drawn once and the loop just moves it
+        style={{ transformOrigin: idle.origin, willChange: live ? "transform" : undefined }}
         initial={false}
         animate={live ? idle.to : { y: "0%", rotate: 0 }}
         transition={(live ? { duration: idle.duration + index * 0.35, repeat: Infinity, ease: "easeInOut", delay: 0.3 + index * 0.12 } : { duration: 0.5 }) as Transition}
-      />
+      >
+        {shadow ? (
+          <div
+            className="size-full"
+            style={{
+              backgroundColor: shadow.color,
+              maskImage: `url(${item.src})`,
+              maskSize: "100% 100%",
+              maskRepeat: "no-repeat",
+              WebkitMaskImage: `url(${item.src})`,
+              WebkitMaskSize: "100% 100%",
+              WebkitMaskRepeat: "no-repeat",
+              // CSS drop-shadow's blur value is twice the standard deviation that blur() takes
+              filter: `blur(${shadow.blur / 2}px)`,
+            }}
+          />
+        ) : (
+          <motion.div className="relative size-full" style={{ filter }}>
+            <img src={item.src} alt="" draggable={false} decoding="async" className="pointer-events-none block size-full select-none" />
+            {item.parts && (
+              <img src={item.parts} alt="" draggable={false} decoding="async" className="pointer-events-none absolute inset-0 block size-full select-none" />
+            )}
+          </motion.div>
+        )}
+      </motion.div>
     </motion.div>
   );
 }
@@ -129,6 +173,7 @@ export function DisciplineArt({
   focus = false,
   stacked = true,
   travel,
+  shadow,
   className,
 }: {
   id: DisciplineId;
@@ -138,6 +183,8 @@ export function DisciplineArt({
   stacked?: boolean;
   /** distance from the carousel centre in slots; omitted = resting in place */
   travel?: MotionValue<number>;
+  /** soft shadow under the scene; drawn from pre-blurred silhouettes that move with the items */
+  shadow?: SceneShadow;
   className?: string;
 }) {
   const still = useMotionValue(0);
@@ -147,18 +194,33 @@ export function DisciplineArt({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // measure before the first paint (a remounted scene must not flash empty)
+    setFrame({ w: el.offsetWidth, h: el.offsetHeight });
     const ro = new ResizeObserver(([e]) => setFrame({ w: e.contentRect.width, h: e.contentRect.height }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
+  const items = sceneItems[id];
+  const common = { travel: travel ?? still, stacked, pull: STACK[id], frame, focus };
+
   return (
     <div className={`grid place-items-center [container-type:size] ${className ?? ""}`} aria-hidden="true">
       <div ref={ref} className="relative" style={{ width: `min(100cqw, ${SCENE_ASPECT} * 100cqh)`, aspectRatio: SCENE_ASPECT }}>
-        {frame.w > 0 &&
-          sceneItems[id].map((item, i) => (
-            <Item key={item.id} item={item} index={i} travel={travel ?? still} stacked={stacked} pull={STACK[id]} frame={frame} focus={focus} />
-          ))}
+        {frame.w > 0 && (
+          <>
+            {shadow && (
+              <div className="absolute inset-0" style={{ opacity: shadow.opacity, transform: `translateY(${shadow.y}px)` }}>
+                {items.map((item, i) => (
+                  <Item key={item.id} item={item} index={i} shadow={shadow} {...common} />
+                ))}
+              </div>
+            )}
+            {items.map((item, i) => (
+              <Item key={item.id} item={item} index={i} {...common} />
+            ))}
+          </>
+        )}
       </div>
     </div>
   );

@@ -166,7 +166,7 @@ export function CourseStage({
               animate={{ y: [0, -8, 0] }}
               transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
             >
-              <DisciplineArt id={discipline.id} focus className="size-full drop-shadow-[0_24px_30px_rgba(30,27,46,0.14)]" />
+              <DisciplineArt id={discipline.id} focus shadow={{ y: 24, blur: 30, color: "#1e1b2e", opacity: 0.14 }} className="size-full" />
             </motion.div>
           </motion.div>
           <motion.p

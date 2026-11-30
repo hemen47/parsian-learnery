@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="584.5 716.8 160.8 217.2" width="160.8" height="217.2">
+<style>@keyframes ping{0%,100%{opacity:.35}35%{opacity:1}}
+@keyframes blink{0%,55%{opacity:1}56%,100%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<defs>
+
+</defs>
+<path class="led" style="animation:blink 1.6s steps(1) infinite;animation-delay:0.87s" fill="#83e24c" d="m728.86 750.51c-.35-2.52 4.46-1.79 3.88.55l.15.48c-1.49.45-3 .24-4.3-.61l.27-.42z"></path>
+<path class="led" style="animation:blink 1.6s steps(1) infinite;animation-delay:1.24s" fill="#67f11b" d="m731.59 758.64c-4.06.99-4.67-6-2.73-8.13 1.21.79 2.5.97 3.88.55 1.63 1.99 1.24 6.18-1.15 7.58z"></path>
+<path class="led" style="animation:blink 1.6s steps(1) infinite;animation-delay:1.25s" fill="#78ef2f" d="m720.37 804.83c.2-2.52-.85-6.64 2.62-7.31 4.3.81 3.43 6.64 1.85 9.53-1.9.49-3.51-.71-4.47-2.22z"></path>
+<path class="led" style="animation:blink 1.6s steps(1) infinite;animation-delay:0.02s" fill="#6def26" d="m729.15 798.04c5.87-2.8 6.3 10.91.18 8.61-1.53-2.39-2.33-6.31-.18-8.61z"></path>
+<path class="led" style="animation:blink 1.6s steps(1) infinite;animation-delay:0.52s" fill="#74f028" d="m728.87 846.92c.7-1.16 2.45-.98 3.39-.23 2.12 2.22 1.73 6.27-.31 8.35l-.04.5c-1.55-.13-3.38-.55-4.13-2.29l.46-.2c-.29-2.04-.86-4.41.63-6.13z"></path>
+<path class="led" style="animation:blink 1.6s steps(1) infinite;animation-delay:1.26s" fill="#7df02f" d="m721.39 847.39c4.99-3.58 6.22 6.51 2.65 8.35-4.27.6-4.37-5.92-2.65-8.35z"></path>
+<path class="led" style="animation:blink 1.6s steps(1) infinite;animation-delay:1.27s" fill="#70ed29" d="m728 895.87c1.58-2.15 4.36-1.94 5.7.35l.63.02c-.08 2.1.28 4.7-1.15 6.79l.33.17c-1.4 2.26-5.85 1.31-6.22-1.3l.51-.03c-.42-1.98-.61-4.06-.3-6.08l.5.08z"></path>
+</svg>

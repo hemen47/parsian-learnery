@@ -3,6 +3,7 @@
 import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { useEffect } from "react";
 import type { Palette } from "@/lib/data";
+import { ColorLayers } from "./ColorLayers";
 
 const colorT = { duration: 1.1, ease: [0.22, 1, 0.36, 1] } as const;
 
@@ -29,33 +30,40 @@ export function SoftBackground({ palette }: { palette: Palette }) {
     return () => window.removeEventListener("pointermove", onMove);
   }, [px, py]);
 
+  // Each blob: an outer layer that moves (rotate / drift, its own compositor layer so the
+  // motion never re-draws the blur) holding blurred colour layers that cross-fade on re-tint.
   return (
     <div className="grain pointer-events-none absolute inset-0 overflow-hidden bg-paper" aria-hidden="true">
-      <motion.div className="absolute inset-0" style={{ x: farX, y: farY }}>
+      <motion.div className="absolute inset-0 will-change-transform" style={{ x: farX, y: farY }}>
         <motion.div
-          className="absolute -top-[18%] -right-[30%] h-[70vmax] w-[70vmax] rounded-[42%_58%_63%_37%/44%_38%_62%_56%] blur-3xl"
-          animate={{ backgroundColor: palette.blobA, rotate: [0, 40, 0] }}
-          transition={{ backgroundColor: colorT, rotate: { duration: 38, repeat: Infinity, ease: "easeInOut" } }}
+          className="absolute -top-[18%] -right-[30%] h-[70vmax] w-[70vmax] will-change-transform"
+          animate={{ rotate: [0, 40, 0] }}
+          transition={{ duration: 38, repeat: Infinity, ease: "easeInOut" }}
           style={{ opacity: 0.85 }}
-        />
+        >
+          <ColorLayers color={palette.blobA} transition={colorT} className="rounded-[42%_58%_63%_37%/44%_38%_62%_56%] blur-3xl" />
+        </motion.div>
         <motion.div
-          className="absolute -bottom-[25%] -left-[30%] h-[75vmax] w-[75vmax] rounded-[58%_42%_38%_62%/52%_60%_40%_48%] blur-3xl"
-          animate={{ backgroundColor: palette.blobB, rotate: [0, -30, 0] }}
-          transition={{ backgroundColor: colorT, rotate: { duration: 44, repeat: Infinity, ease: "easeInOut" } }}
+          className="absolute -bottom-[25%] -left-[30%] h-[75vmax] w-[75vmax] will-change-transform"
+          animate={{ rotate: [0, -30, 0] }}
+          transition={{ duration: 44, repeat: Infinity, ease: "easeInOut" }}
           style={{ opacity: 0.8 }}
-        />
+        >
+          <ColorLayers color={palette.blobB} transition={colorT} className="rounded-[58%_42%_38%_62%/52%_60%_40%_48%] blur-3xl" />
+        </motion.div>
       </motion.div>
-      <motion.div className="absolute inset-0" style={{ x: nearX, y: nearY }}>
+      <motion.div className="absolute inset-0 will-change-transform" style={{ x: nearX, y: nearY }}>
         <motion.div
-          className="absolute top-[38%] left-[8%] h-[38vmax] w-[38vmax] rounded-[63%_37%_54%_46%/55%_48%_52%_45%] blur-2xl"
-          animate={{ backgroundColor: palette.blobC, y: [0, -30, 0], x: [0, 20, 0] }}
+          className="absolute top-[38%] left-[8%] h-[38vmax] w-[38vmax] will-change-transform"
+          animate={{ y: [0, -30, 0], x: [0, 20, 0] }}
           transition={{
-            backgroundColor: colorT,
             y: { duration: 16, repeat: Infinity, ease: "easeInOut" },
             x: { duration: 21, repeat: Infinity, ease: "easeInOut" },
           }}
           style={{ opacity: 0.7 }}
-        />
+        >
+          <ColorLayers color={palette.blobC} transition={colorT} className="rounded-[63%_37%_54%_46%/55%_48%_52%_45%] blur-2xl" />
+        </motion.div>
         {/* crisp floating confetti shapes for depth */}
         <motion.div
           className="absolute top-[14%] left-[12%] size-5 rounded-full"

@@ -1,10 +1,15 @@
 #!/usr/bin/env node
 /**
- * Splits public/newest.svg (a sheet with the five discipline illustrations, each
- * made of a few separate objects) into one SVG per object:
+ * Splits assets/newest.svg (a sheet with the five discipline illustrations, each
+ * made of a few separate objects) into files per object:
  *
- *   public/disciplines/<scene>/<item>.svg   — tight viewBox around the object
- *   lib/discipline-items.ts                 — where each object sits in its scene
+ *   public/disciplines/<scene>/<item>.svg        — tight viewBox around the object (reference copy)
+ *   public/disciplines/<scene>/<item>.webp       — the object's still parts, pre-rendered. This is what
+ *                                                   the page draws: phones move and blur a bitmap cheaply,
+ *                                                   while a detailed SVG is re-rasterised on every change.
+ *   public/disciplines/<scene>/<item>.parts.svg  — only the animated parts (LEDs, wifi arcs), drawn over
+ *                                                   the bitmap so they keep animating
+ *   lib/discipline-items.ts                      — where each object sits in its scene
  *
  * Any white panels / orange divider lines left on the sheet are dropped.
  * Coordinates are never re-based: every item file keeps the sheet's user space
@@ -15,14 +20,21 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, "$1")), "..");
-const SRC = path.join(ROOT, "public/newest.svg");
+const SRC = path.join(ROOT, "assets/newest.svg");
 const OUT = path.join(ROOT, "public/disciplines");
 const MANIFEST = path.join(ROOT, "lib/discipline-items.ts");
 const DEBUG = process.argv.includes("--debug");
 /** width / height of the frame every scene is composed in */
 const ASPECT = 1.35;
+/**
+ * Pixel width of a whole scene frame in the bitmaps. The stage draws a frame at
+ * most 660 CSS px wide, so this covers 2x screens at full size plus the 1.1x
+ * "leaving" pop; phones draw it ~350 px wide, i.e. ~1050 px at 3x.
+ */
+const RASTER_FRAME_W = 1440;
 
 /* ───────────── Scenes on the sheet (1536×1024) ─────────────
  * rect:  a unit belongs to the scene whose rect holds its bbox centre.
@@ -236,41 +248,50 @@ for (const [scene, { items }] of Object.entries(SCENES)) {
     const vb = [bb[0] - pad, bb[1] - pad, bb[2] - bb[0] + pad * 2, bb[3] - bb[1] + pad * 2];
 
     const parts = PARTS[key] ?? [];
+    const animated = new Set();
     const body = mine.map((u, i) => {
       if (DEBUG) debugBody.push(u.html.replace(/^<path/, `<path style="fill:${TINT[k % TINT.length]};opacity:.55"`));
       if (u.kind !== "path") return u.html;
       const p = parts.find((p) => (!p.box || inside(u.bbox, p.box)) && (!p.test || p.test(u.fill)));
       if (!p) return u.html;
       const delay = p.stagger ? `;animation-delay:${((i * 0.37) % 1.6).toFixed(2)}s` : "";
-      return u.html.replace(/^<path/, `<path class="${p.cls}" style="animation:${p.anim}${delay}"`);
+      const html = u.html.replace(/^<path/, `<path class="${p.cls}" style="animation:${p.anim}${delay}"`);
+      animated.add(html);
+      return html;
     });
 
-    const needed = new Set();
-    const queue = refsOf(body.join("\n"));
-    while (queue.length) {
-      const id = queue.pop();
-      if (needed.has(id) || !defs.has(id)) continue;
-      needed.add(id);
-      queue.push(...refsOf(defs.get(id)));
-    }
+    const svgOf = (lines, withStyle) => {
+      const needed = new Set();
+      const queue = refsOf(lines.join("\n"));
+      while (queue.length) {
+        const id = queue.pop();
+        if (needed.has(id) || !defs.has(id)) continue;
+        needed.add(id);
+        queue.push(...refsOf(defs.get(id)));
+      }
+      const style = withStyle ? `<style>${KEYFRAMES.trim()}\n@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>\n` : "";
+      return (
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.map(r1).join(" ")}" width="${r1(vb[2])}" height="${r1(vb[3])}">\n` +
+        style +
+        `<defs>\n${[...needed].map((id) => defs.get(id)).join("\n")}\n</defs>\n` +
+        lines.join("\n") +
+        `\n</svg>\n`
+      )
+        // scoped ids, in case a file is ever inlined next to another
+        .replace(/\sid="([\w-]+)"/g, ` id="${prefix}${item.id}-$1"`)
+        .replace(/url\(#([\w-]+)\)/g, `url(#${prefix}${item.id}-$1)`)
+        .replace(/href="#([\w-]+)"/g, `href="#${prefix}${item.id}-$1"`)
+        .replace(/\sdata-index="\d+"/g, "");
+    };
 
-    const style = parts.length ? `<style>${KEYFRAMES.trim()}\n@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>\n` : "";
-    const svg = (
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.map(r1).join(" ")}" width="${r1(vb[2])}" height="${r1(vb[3])}">\n` +
-      style +
-      `<defs>\n${[...needed].map((id) => defs.get(id)).join("\n")}\n</defs>\n` +
-      body.join("\n") +
-      `\n</svg>\n`
-    )
-      // scoped ids, in case a file is ever inlined next to another
-      .replace(/\sid="([\w-]+)"/g, ` id="${prefix}${item.id}-$1"`)
-      .replace(/url\(#([\w-]+)\)/g, `url(#${prefix}${item.id}-$1)`)
-      .replace(/href="#([\w-]+)"/g, `href="#${prefix}${item.id}-$1"`)
-      .replace(/\sdata-index="\d+"/g, "");
-
+    const svg = svgOf(body, parts.length > 0);
     fs.writeFileSync(path.join(OUT, scene, `${item.id}.svg`), svg);
+    // the bitmap holds everything that never moves; animated parts go to a small overlay
+    const still = animated.size ? svgOf(body.filter((l) => !animated.has(l)), false) : svg;
+    const overlay = animated.size ? svgOf(body.filter((l) => animated.has(l)), true) : null;
+    if (overlay) fs.writeFileSync(path.join(OUT, scene, `${item.id}.parts.svg`), overlay);
     const z = mine.reduce((s, u) => s + units.indexOf(u), 0) / Math.max(1, mine.length);
-    placed.push({ item, vb, z, n: mine.length, kb: svg.length / 1024 });
+    placed.push({ item, vb, z, n: mine.length, kb: svg.length / 1024, still, overlay: !!overlay });
   }
 
   // compose in a frame of a shared aspect ratio, centred on the scene's content
@@ -278,11 +299,27 @@ for (const [scene, { items }] of Object.entries(SCENES)) {
   const fw = Math.max(all[2] - all[0], (all[3] - all[1]) * ASPECT), fh = fw / ASPECT;
   const fx = (all[0] + all[2]) / 2 - fw / 2, fy = (all[1] + all[3]) / 2 - fh / 2;
 
+  // one scale per scene, so all of a scene's bitmaps share a pixel density
+  const k = RASTER_FRAME_W / fw;
+  for (const p of placed) {
+    // render straight at the target size (no resampling): the SVG's width attribute is r1(vb[2])
+    const sw = r1(p.vb[2]);
+    const W = Math.round(sw * k);
+    const png = await sharp(Buffer.from(p.still), { density: (72 * W) / sw }).resize({ width: W }).png().toBuffer();
+    // near-lossless keeps edges exact; plain lossy only where near-lossless would be much heavier (gradient meshes)
+    const exact = await sharp(png).webp({ nearLossless: true, quality: 60, effort: 6 }).toBuffer();
+    const lossy = await sharp(png).webp({ quality: 92, alphaQuality: 100, effort: 6, smartSubsample: true }).toBuffer();
+    const best = exact.length <= lossy.length * 1.5 ? exact : lossy;
+    fs.writeFileSync(path.join(OUT, scene, `${p.item.id}.webp`), best);
+    p.webKb = best.length / 1024;
+  }
+
   // back to front: deepest first, the sheet's paint order breaks ties (hook over crane)
   placed.sort((a, b) => b.item.depth - a.item.depth || a.z - b.z);
-  manifest[scene] = placed.map(({ item, vb }) => ({
+  manifest[scene] = placed.map(({ item, vb, overlay }) => ({
     id: item.id,
-    src: `/disciplines/${scene}/${item.id}.svg`,
+    src: `/disciplines/${scene}/${item.id}.webp`,
+    ...(overlay ? { parts: `/disciplines/${scene}/${item.id}.parts.svg` } : {}),
     x: r4((vb[0] - fx) / fw),
     y: r4((vb[1] - fy) / fh),
     w: r4(vb[2] / fw),
@@ -290,12 +327,12 @@ for (const [scene, { items }] of Object.entries(SCENES)) {
     depth: item.depth,
     idle: item.idle,
   }));
-  console.log(scene.padEnd(11), placed.map((p) => `${p.item.id}:${p.n}/${p.kb.toFixed(0)}KB`).join("  "));
+  console.log(scene.padEnd(11), placed.map((p) => `${p.item.id}:${p.n}/${p.kb.toFixed(0)}KB→${p.webKb.toFixed(0)}KB`).join("  "));
 }
 
 fs.writeFileSync(
   MANIFEST,
-  `// Generated by scripts/split-items.mjs from public/newest.svg — do not edit by hand.
+  `// Generated by scripts/split-items.mjs from assets/newest.svg — do not edit by hand.
 import type { DisciplineId } from "./data";
 
 export type ItemIdle = "float" | "bob" | "tilt" | "swing" | "spin" | "none";
@@ -306,7 +343,10 @@ export const SCENE_ASPECT = ${ASPECT};
 /** One object of a discipline scene. x/w are fractions of the frame's width, y/h of its height. */
 export type SceneItem = {
   id: string;
+  /** pre-rendered bitmap of the object's still parts */
   src: string;
+  /** the object's animated parts (SVG with CSS keyframes), drawn over src */
+  parts?: string;
   x: number;
   y: number;
   w: number;

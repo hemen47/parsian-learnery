@@ -12,10 +12,18 @@ import {
 } from "motion/react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Play, Sparkles } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DisciplineArt } from "@/components/clay/DisciplineArt";
+import { preload } from "react-dom";
+import { DisciplineArt, preloadScene, type SceneShadow } from "@/components/clay/DisciplineArt";
 import { disciplines, type Discipline } from "@/lib/data";
-import { SCENE_ASPECT } from "@/lib/discipline-items";
+import { SCENE_ASPECT, sceneItems } from "@/lib/discipline-items";
+import { whenIdle } from "@/lib/idle";
 import { Brand } from "./Brand";
+import { ColorLayers } from "./ColorLayers";
+
+/** was `drop-shadow-[0_24px_30px_rgba(30,27,46,0.12)]` on the scene */
+const SCENE_SHADOW: SceneShadow = { y: 24, blur: 30, color: "#1e1b2e", opacity: 0.12 };
+/** a scene further out than this (in slots) is fully hidden, so it is not mounted at all */
+const HIDDEN_BEYOND = 1.85;
 
 const N = disciplines.length;
 const wrap = (v: number) => ((((v % N) + N + N / 2) % N) + N) % N - N / 2;
@@ -74,7 +82,13 @@ function WheelItem({
   const scale = useTransform(off, (v) => round(1 - Math.min(Math.abs(v), 1.5) * 0.16));
   const opacity = useTransform(off, (v) => round(Math.max(0, Math.min(1, 1.9 - Math.abs(v)))));
   const zIndex = useTransform(off, (v) => Math.round(100 - Math.abs(v) * 20));
-  const visibility = useTransform(off, (v) => (Math.abs(v) > 1.85 ? "hidden" : "visible"));
+  const visibility = useTransform(off, (v) => (Math.abs(v) > HIDDEN_BEYOND ? "hidden" : "visible"));
+  // only scenes that can be seen keep their art mounted (3 of 5 at rest)
+  const [shown, setShown] = useState(() => Math.abs(off.get()) <= HIDDEN_BEYOND);
+  useMotionValueEvent(off, "change", (v) => {
+    const s = Math.abs(v) <= HIDDEN_BEYOND;
+    if (s !== shown) setShown(s);
+  });
 
   return (
     <motion.div
@@ -99,13 +113,16 @@ function WheelItem({
         transition={{ type: "spring", stiffness: 140, damping: 18 }}
         whileTap={{ scale: 0.97 }}
       >
-        <DisciplineArt
-          id={d.id}
-          focus={focused && !leaving}
-          stacked={focused && landed}
-          travel={off}
-          className="size-full drop-shadow-[0_24px_30px_rgba(30,27,46,0.12)]"
-        />
+        {shown && (
+          <DisciplineArt
+            id={d.id}
+            focus={focused && !leaving}
+            stacked={focused && landed}
+            travel={off}
+            shadow={SCENE_SHADOW}
+            className="size-full"
+          />
+        )}
       </motion.button>
     </motion.div>
   );
@@ -133,6 +150,10 @@ export function DisciplineStage({
   const [landed, setLanded] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const d = disciplines[index];
+
+  // the first scene's bitmaps go out with the page; the rest load once the page is idle
+  for (const it of sceneItems[disciplines[0].id]) preload(it.src, { as: "image", fetchPriority: "high" });
+  useEffect(() => whenIdle(() => disciplines.forEach((x) => preloadScene(x.id)), 2000, 600), []);
 
   useLayoutEffect(() => {
     const el = stageRef.current;
@@ -280,11 +301,13 @@ export function DisciplineStage({
           </g>
         </svg>
         <motion.div
-          className="pointer-events-none absolute top-1/2 left-1/2 rounded-[50%] blur-2xl"
+          className="pointer-events-none absolute top-1/2 left-1/2"
           style={{ width: geo.sw * 0.8, height: geo.sh * 0.28, x: "-50%", y: geo.sh * 0.3 }}
-          animate={{ backgroundColor: d.palette.accent, opacity: leaving ? 0.6 : landed ? 0.34 : 0.18, scaleX: landed ? 0.8 : 1.1 }}
+          animate={{ opacity: leaving ? 0.6 : landed ? 0.34 : 0.18, scaleX: landed ? 0.8 : 1.1 }}
           transition={{ duration: 0.8 }}
-        />
+        >
+          <ColorLayers color={d.palette.accent} transition={{ duration: 0.8 }} className="rounded-[50%] blur-2xl" />
+        </motion.div>
         {disciplines.map((disc, i) => (
           <WheelItem key={disc.id} i={i} rot={rot} geo={geo} d={disc} focused={i === index} landed={landed} leaving={leaving} onSelect={select} />
         ))}

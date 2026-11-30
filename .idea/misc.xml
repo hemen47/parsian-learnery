@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="Copy4LMSettings">
+    <option name="common">
+      <CommonState>
+        <option name="fileCountLimit" value="300" />
+        <option name="maxFileSizeKB" value="5000" />
+      </CommonState>
+    </option>
+    <option name="fileContent">
+      <FileContentState>
+        <option name="preText" value="$PROJECT_NAME&#10;&#10;----------&#10;$DIRECTORY_STRUCTURE&#10;&#10;----------" />
+      </FileContentState>
+    </option>
+  </component>
+</project>

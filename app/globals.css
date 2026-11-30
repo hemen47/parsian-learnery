@@ -1,26 +1,164 @@
 @import "tailwindcss";
 
+/*
+ * Parsian Learnery design tokens
+ * World A — "Soft Clay": warm off-white surfaces, ink text, pastel discipline palettes.
+ * World B — "Spatial Circuit": deep navy, electric blue, cyan glow, white data nodes.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #fbf8f4;
+  --paper-2: #f3eee7;
+  --ink: #1e1b2e;
+  --ink-soft: #57536b;
+
+  --void: #040915;
+  --navy: #0a1630;
+  --navy-2: #102044;
+  --circuit: #22d3ee;
+  --circuit-blue: #3b82f6;
+  --signal: #e6f1ff;
+  --signal-muted: #93a9cc;
+  --success: #34d399;
+  --warn: #fbbf24;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-void: var(--void);
+  --color-navy: var(--navy);
+  --color-navy-2: var(--navy-2);
+  --color-circuit: var(--circuit);
+  --color-circuit-blue: var(--circuit-blue);
+  --color-signal: var(--signal);
+  --color-signal-muted: var(--signal-muted);
+  --color-success: var(--success);
+  --color-warn: var(--warn);
+  --font-sans: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-estedad), var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-tech), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+
+/* Display face for headings and heavy-weight accents (font-mono still wins via utilities layer) */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  .font-extrabold,
+  .font-black {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+button,
+[role="button"] {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in oklab, var(--circuit-blue) 80%, white);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+.num {
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+}
+
+/* Grain overlay — gives the clay world a printed, tactile finish */
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Current flowing along circuit traces */
+@keyframes trace-flow {
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+.trace-flow {
+  stroke-dasharray: 14 226;
+  animation: trace-flow 3.2s linear infinite;
+}
+.trace-flow-fast {
+  stroke-dasharray: 10 110;
+  animation: trace-flow 1.6s linear infinite;
+}
+
+@keyframes node-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+.node-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: node-pulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes bokeh-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -18px, 0);
+  }
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Persian reading comfort for lesson bodies */
+.prose-fa p {
+  line-height: 2;
+  margin-block: 0.9em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }

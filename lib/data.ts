@@ -135,7 +135,7 @@ export const electronicsCourses: Course[] = [
     title: "طراحی PCB",
     subtitle: "از شماتیک تا برد آماده‌ی ساخت",
     icon: "pcb",
-    lessons: 14,
+    lessons: 15,
     hours: 20,
     available: true,
   },
@@ -161,7 +161,26 @@ export const electronicsCourses: Course[] = [
 
 /* ───────────────────────── Roadmap ───────────────────────── */
 
-export type LessonFormat = "text" | "interactive" | "diagram" | "quiz";
+export type LessonFormat = "text" | "interactive" | "diagram" | "quiz" | "video";
+
+export type VideoChapter = {
+  /** Start time in seconds */
+  t: number;
+  title: string;
+  note: string;
+};
+
+export type LessonVideo = {
+  src: string;
+  /** Seconds — used before metadata loads */
+  duration: number;
+  orientation: "portrait" | "landscape";
+  /** Spoken language label shown on the player */
+  language: string;
+  /** Fraction of the video that must be watched before the lesson can be completed */
+  requiredWatch: number;
+  chapters: VideoChapter[];
+};
 
 export type QuizQuestion = {
   q: string;
@@ -181,6 +200,8 @@ export type Lesson = {
   quiz: QuizQuestion[];
   /** Interactive lab rendered inside the lesson */
   lab?: "ohm" | "series-parallel";
+  /** Video unit rendered as the lesson's centrepiece */
+  video?: LessonVideo;
 };
 
 export type Module = {
@@ -206,8 +227,57 @@ export const pcbCourse: { id: string; title: string; short: string; modules: Mod
         "اجزای یک مدار الکتریکی کامل را تشخیص بدهی",
         "رابطه‌ی ولتاژ، جریان و مقاومت را با قانون اهم محاسبه کنی",
         "قطعات پرکاربرد را از روی شکل و نماد بشناسی",
+        "تصویر کلی مسیر «بردبورد ← شماتیک ← PCB» را در ذهن داشته باشی",
       ],
       lessons: [
+        {
+          id: "m1l0",
+          title: "از بردبورد تا برد مدار چاپی",
+          minutes: 4,
+          format: ["video", "quiz"],
+          summary: "پیش از شروع، کل مسیر را یک بار ببین: مداری که روی بردبورد کار می‌کند چطور به یک برد واقعی تبدیل می‌شود.",
+          body: [
+            "این دوره تو را از یک مدار ساده تا یک برد آماده‌ی ساخت می‌برد. در این ویدیوی کوتاه، یک مدار صوتی کوچک که روی بردبورد ساخته شده، در نرم‌افزار Altium Designer قدم‌به‌قدم به یک PCB تبدیل می‌شود.",
+            "به ترتیب مراحل دقت کن: نمونه‌ی اولیه روی بردبورد، رسم شماتیک، جانمایی قطعات روی برد، مسیرکشی، تنظیم قوانین طراحی و در پایان دیدن برد به‌صورت سه‌بعدی. هر کدام از این مراحل، یک ماژول از همین نقشه است.",
+            "ویدیو به زبان انگلیسی است و زیرنویس دارد؛ لازم نیست همه‌ی جزئیات را بفهمی. از فصل‌های کنار ویدیو برای پرش بین مراحل استفاده کن و فقط تصویر کلی را به خاطر بسپار — در ماژول‌های بعد به تک‌تک این مراحل برمی‌گردیم.",
+          ],
+          keyPoints: ["بردبورد ← شماتیک ← PCB", "شماتیک = اتصال، PCB = جای فیزیکی", "نمای سه‌بعدی پیش از ساخت"],
+          video: {
+            src: "/circuit-to-pcb.mp4",
+            duration: 59.8,
+            orientation: "portrait",
+            language: "انگلیسی · زیرنویس‌دار",
+            requiredWatch: 0.85,
+            chapters: [
+              { t: 0, title: "نمونه روی بردبورد", note: "مداری که کار می‌کند، نقطه‌ی شروع است." },
+              { t: 4, title: "رسم شماتیک", note: "نقشه‌ی اتصال‌ها پیش از هر چیز." },
+              { t: 15, title: "جانمایی قطعات", note: "قطعات روی برد می‌آیند و چرخانده می‌شوند." },
+              { t: 27, title: "مسیرکشی", note: "خطوط راهنما به مسیرهای مسی تبدیل می‌شوند." },
+              { t: 35, title: "قوانین طراحی", note: "پهنای مسیر و فاصله‌ها تنظیم می‌شوند." },
+              { t: 49, title: "برد سه‌بعدی", note: "نتیجه را پیش از ساخت ببین." },
+            ],
+          },
+          quiz: [
+            {
+              q: "در مسیر طراحی، بعد از ساختن نمونه روی بردبورد چه مرحله‌ای می‌آید؟",
+              options: ["سفارش ساخت برد", "رسم شماتیک", "لحیم‌کاری قطعات"],
+              answer: 1,
+              explain: "اول اتصال‌ها را در شماتیک ثبت می‌کنیم؛ PCB از روی همین شماتیک ساخته می‌شود.",
+            },
+            {
+              q: "وقتی قطعات وارد محیط PCB می‌شوند، اولین کار چیست؟",
+              options: ["جانمایی و چرخاندن قطعات", "خروجی گرفتن فایل گربر", "دیدن نمای سه‌بعدی"],
+              answer: 0,
+              explain: "قطعات با خطوط راهنما (ratsnest) ظاهر می‌شوند؛ ابتدا جانمایی می‌کنیم و بعد مسیرکشی.",
+            },
+            {
+              q: "نمای سه‌بعدی برد به چه کاری می‌آید؟",
+              options: ["سرعت مدار را بیشتر می‌کند", "پیش از ساخت، شکل و جای قطعات را بررسی می‌کنی", "جایگزین بررسی قوانین (DRC) می‌شود"],
+              answer: 1,
+              explain: "نمای سه‌بعدی برخورد قطعات و ظاهر نهایی را نشان می‌دهد، اما جای DRC را نمی‌گیرد.",
+            },
+          ],
+        },
         {
           id: "m1l1",
           title: "آشنایی با مدار الکتریکی",

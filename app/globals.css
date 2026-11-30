@@ -147,6 +147,32 @@ button,
   display: none;
 }
 
+/* Video player volume slider */
+.vol-range {
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  accent-color: var(--circuit);
+  cursor: pointer;
+}
+.vol-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--signal);
+  box-shadow: 0 0 10px var(--circuit);
+}
+.vol-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--signal);
+  box-shadow: 0 0 10px var(--circuit);
+}
+
 /* Persian reading comfort for lesson bodies */
 .prose-fa p {
   line-height: 2;
@@ -161,4 +187,24 @@ button,
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Discipline illustrations (public/disciplines/*.svg, inlined by DisciplineArt) */
+.disc-art > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* only the focused scene moves; the rest rest quietly in the orbit */
+.disc-art[data-focus="false"] svg * {
+  animation-play-state: paused !important;
+}
+.disc-art [class$="-glow"],
+.disc-art [class$="-spark"] {
+  transition: opacity 0.5s ease;
+}
+.disc-art[data-focus="false"] [class$="-glow"],
+.disc-art[data-focus="false"] [class$="-spark"] {
+  opacity: 0 !important;
 }

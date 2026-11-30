@@ -17,7 +17,7 @@ export function buildLayout() {
     const x = BOARD_W / 2;
     const y = TOP + k * BLOCK;
     const n = m.lessons.length;
-    const span = n >= 4 ? 450 : 380;
+    const span = n >= 5 ? 540 : n >= 4 ? 450 : 380;
     const lessons = m.lessons.map((l, j) => {
       // RTL: the first lesson sits on the right
       const lx = x + span / 2 - (span * (j + 0.5)) / n;

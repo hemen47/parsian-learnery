@@ -1,12 +1,13 @@
 "use client";
 
 import { AnimatePresence, motion, useScroll, useSpring } from "motion/react";
-import { ArrowLeft, ArrowRight, BookOpen, Check, Clock, Lock, Map as MapIcon, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, Clapperboard, Clock, Lock, Map as MapIcon, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { faNum, pad2, pcbCourse } from "@/lib/data";
 import type { LessonStatus } from "@/lib/progress";
 import { OhmLab } from "./OhmLab";
 import { Quiz } from "./Quiz";
+import { VideoUnit } from "./VideoUnit";
 
 const reveal = {
   initial: { opacity: 0, y: 24, filter: "blur(6px)" },
@@ -69,6 +70,7 @@ export function LessonView({
   const bar = useSpring(scrollYProgress, { stiffness: 120, damping: 24 });
   const [quizDoneFor, setQuizDoneFor] = useState<string | null>(null);
   const [completedFor, setCompletedFor] = useState<string | null>(null);
+  const [watch, setWatch] = useState<{ id: string; f: number }>({ id: "", f: 0 });
   const quizDone = quizDoneFor === lessonId;
   const justCompleted = completedFor === lessonId;
 
@@ -82,6 +84,9 @@ export function LessonView({
   const next = flat[gi + 1];
   const status = statusOf(lessonId);
   const completed = status === "completed";
+  const video = lesson.video;
+  const watchedEnough = !video || (watch.id === lessonId && watch.f >= video.requiredWatch);
+  const canFinish = quizDone && watchedEnough;
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -157,7 +162,7 @@ export function LessonView({
             className="mx-auto max-w-3xl px-5 pt-8 pb-40"
           >
             {/* hero */}
-            <div className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
+            <div className={`grid items-center gap-6 ${video ? "" : "md:grid-cols-[1fr_auto]"}`}>
               <div>
                 <p dir="ltr" className="text-end font-mono text-[11px] tracking-[0.3em] text-circuit uppercase">
                   {mod.code} · Lesson {String(li + 1).padStart(2, "0")}
@@ -173,6 +178,12 @@ export function LessonView({
                     <BookOpen className="size-3.5" aria-hidden="true" />
                     ماژول {pad2(mi + 1)} · درس {pad2(li + 1)}
                   </span>
+                  {video && (
+                    <span className="flex items-center gap-1.5 rounded-full bg-circuit-blue/20 px-3 py-1.5 font-bold text-circuit">
+                      <Clapperboard className="size-3.5" aria-hidden="true" />
+                      واحد ویدیویی
+                    </span>
+                  )}
                   {completed && (
                     <span className="flex items-center gap-1.5 rounded-full bg-circuit/15 px-3 py-1.5 font-bold text-circuit">
                       <Check className="size-3.5" aria-hidden="true" />
@@ -181,10 +192,18 @@ export function LessonView({
                   )}
                 </div>
               </div>
-              <div className="flex justify-center rounded-[28px] border border-white/5 bg-[#071027] p-4">
-                <SchematicHero seed={gi} />
-              </div>
+              {!video && (
+                <div className="flex justify-center rounded-[28px] border border-white/5 bg-[#071027] p-4">
+                  <SchematicHero seed={gi} />
+                </div>
+              )}
             </div>
+
+            {video && (
+              <motion.div {...reveal} className="mt-8">
+                <VideoUnit key={lessonId} lessonId={lessonId} video={video} onWatchedChange={(f) => setWatch({ id: lessonId, f })} />
+              </motion.div>
+            )}
 
             {/* body */}
             <div className="prose-fa mt-8 text-[17px] text-signal/90">
@@ -241,11 +260,17 @@ export function LessonView({
                   </motion.div>
                 ) : (
                   <motion.div key="todo" exit={{ opacity: 0 }} className="flex flex-col items-center gap-3 text-center">
-                    <p className="text-signal-muted">{quizDone ? "عالی! حالا می‌توانی این درس را تکمیل کنی." : "برای تکمیل درس، به پرسش‌های بالا پاسخ بده."}</p>
+                    <p className="text-signal-muted">{canFinish
+                        ? "عالی! حالا می‌توانی این درس را تکمیل کنی."
+                        : video && !watchedEnough
+                          ? quizDone
+                            ? "پرسش‌ها را جواب دادی؛ حالا ویدیو را تا انتها تماشا کن."
+                            : "برای تکمیل درس، ویدیو را تماشا کن و به پرسش‌های بالا پاسخ بده."
+                          : "برای تکمیل درس، به پرسش‌های بالا پاسخ بده."}</p>
                     <motion.button
                       type="button"
                       onClick={finish}
-                      disabled={!quizDone || status === "locked"}
+                      disabled={!canFinish || status === "locked"}
                       whileTap={{ scale: 0.97 }}
                       className="flex h-14 w-full max-w-sm items-center justify-center gap-2 rounded-2xl bg-circuit text-base font-extrabold text-void shadow-[0_0_40px_-6px_rgba(34,211,238,0.7)] transition-opacity disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
                     >

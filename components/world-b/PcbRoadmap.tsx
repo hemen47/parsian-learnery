@@ -1,7 +1,7 @@
 "use client";
 
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import { ArrowRight, Check, LocateFixed, Lock, Minus, Plus } from "lucide-react";
+import { ArrowRight, Check, LocateFixed, Lock, Minus, Play, Plus } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BrandMark } from "@/components/world-a/Brand";
 import { backgroundTraces } from "@/lib/circuit";
@@ -563,8 +563,8 @@ export function PcbRoadmap({
                   <button
                     type="button"
                     onClick={() => onNodeClick(() => focusModule(m.id, l.id))}
-                    className="mx-auto grid size-[68px] place-items-center rounded-full"
-                    aria-label={`درس ${lesson.title} — ${st === "completed" ? "تکمیل‌شده" : st === "active" ? "درس فعلی" : st === "locked" ? "قفل" : "در دسترس"}`}
+                    className="relative mx-auto grid size-[68px] place-items-center rounded-full"
+                    aria-label={`${lesson.video ? "ویدیو" : "درس"} ${lesson.title} — ${st === "completed" ? "تکمیل‌شده" : st === "active" ? "درس فعلی" : st === "locked" ? "قفل" : "در دسترس"}`}
                   >
                     <span className={st === "completed" || st === "active" ? "text-void" : "text-signal-muted"}>
                       {st === "completed" ? (
@@ -575,6 +575,14 @@ export function PcbRoadmap({
                         <span className="num text-[15px] font-bold">{faNum(li + 1)}</span>
                       )}
                     </span>
+                    {lesson.video && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1 -left-1 grid size-6 place-items-center rounded-full border-2 border-void bg-circuit text-void shadow-[0_0_12px_rgba(34,211,238,0.8)]"
+                      >
+                        <Play className="size-2.5 translate-x-px fill-current" strokeWidth={0} />
+                      </span>
+                    )}
                   </button>
                   <motion.p
                     style={{ opacity: labelOpacity }}

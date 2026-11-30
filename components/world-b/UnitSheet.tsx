@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useDragControls } from "motion/react";
-import { BookOpen, Check, CircleCheck, Clock, Cpu, FlaskConical, Lock, Play, Target, X } from "lucide-react";
+import { BookOpen, Check, CircleCheck, Clapperboard, Clock, Cpu, FlaskConical, Lock, Play, Target, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { faNum, pad2, pcbCourse, type LessonFormat, type Module } from "@/lib/data";
 import type { LessonStatus } from "@/lib/progress";
@@ -11,6 +11,7 @@ const FORMAT: Record<LessonFormat, { label: string; Icon: typeof BookOpen }> = {
   diagram: { label: "دیاگرام", Icon: Cpu },
   interactive: { label: "آزمایشگاه تعاملی", Icon: FlaskConical },
   quiz: { label: "آزمونک", Icon: Target },
+  video: { label: "ویدیو", Icon: Clapperboard },
 };
 
 const STATUS_LABEL: Record<LessonStatus, string> = {

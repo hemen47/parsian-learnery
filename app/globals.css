@@ -188,23 +188,3 @@ button,
     scroll-behavior: auto !important;
   }
 }
-
-/* Discipline illustrations (public/disciplines/*.svg, inlined by DisciplineArt) */
-.disc-art > svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-/* only the focused scene moves; the rest rest quietly in the orbit */
-.disc-art[data-focus="false"] svg * {
-  animation-play-state: paused !important;
-}
-.disc-art [class$="-glow"],
-.disc-art [class$="-spark"] {
-  transition: opacity 0.5s ease;
-}
-.disc-art[data-focus="false"] [class$="-glow"],
-.disc-art[data-focus="false"] [class$="-spark"] {
-  opacity: 0 !important;
-}

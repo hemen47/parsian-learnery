@@ -1,52 +1,166 @@
 "use client";
 
-import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+  type MotionValue,
+  type TargetAndTransition,
+  type Transition,
+} from "motion/react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CourseIcon, DisciplineId } from "@/lib/data";
+import { SCENE_ASPECT, sceneItems, type SceneItem } from "@/lib/discipline-items";
 import { Capsule, ContactShadow, Cylinder, IsoBox, Sphere, iso } from "./primitives";
 
-const sceneCache = new Map<DisciplineId, Promise<string>>();
-const SCENE_IDS: DisciplineId[] = ["electronics", "computer", "mechanical", "civil", "other"];
+/** Gentle loops an item plays while its scene is centred and stacked. */
+const IDLE: Record<SceneItem["idle"], { to: TargetAndTransition; origin: string; duration: number }> = {
+  float: { to: { y: ["0%", "-4%", "0%"] }, origin: "50% 50%", duration: 5.2 },
+  bob: { to: { y: ["0%", "-6%", "0%"], rotate: [-1, 1, -1] }, origin: "50% 80%", duration: 4.2 },
+  tilt: { to: { rotate: [-3, 3, -3] }, origin: "50% 60%", duration: 4.8 },
+  swing: { to: { rotate: [-7, 7, -7] }, origin: "50% 0%", duration: 3.6 },
+  spin: { to: { rotate: [0, 18, 0] }, origin: "50% 50%", duration: 6 },
+  none: { to: {}, origin: "50% 50%", duration: 1 },
+};
 
-/** Fetches one split scene from /public/disciplines (built by scripts/split-disciplines.mjs). */
-function loadScene(id: DisciplineId) {
-  let p = sceneCache.get(id);
-  if (!p) {
-    p = fetch(`/disciplines/${id}.svg`).then((r) => (r.ok ? r.text() : ""));
-    sceneCache.set(id, p);
-  }
-  return p;
+/**
+ * How far items are pulled towards the scene's centre once stacked (0 = sheet
+ * layout, 1 = all on one point). Civil stays close to the sheet layout: its
+ * building was drawn partly hidden behind the blueprint and helmet.
+ */
+const STACK: Record<DisciplineId, number> = { electronics: 0.36, computer: 0.34, mechanical: 0.36, civil: 0.12, other: 0.34 };
+/** How far items fly apart while their scene is travelling along the wheel. */
+const SPREAD = 0.6;
+
+const clamp1 = (v: number) => Math.min(Math.abs(v), 1.6);
+
+/**
+ * One object of a scene, driven by two values:
+ *  - travel: distance of the scene from the carousel centre, in slots. Items
+ *    spread apart along their distance from the scene's centre, back items lag
+ *    (parallax) and blur harder the further out they are.
+ *  - stack:  0 → 1 once the scene has landed. Items slide together and overlap
+ *    into one composition, the farthest ones landing last.
+ * Back items stay softly blurred even when stacked.
+ */
+function Item({
+  item,
+  index,
+  travel,
+  stacked,
+  pull,
+  frame,
+  focus,
+}: {
+  item: SceneItem;
+  index: number;
+  travel: MotionValue<number>;
+  stacked: boolean;
+  pull: number;
+  frame: { w: number; h: number };
+  focus: boolean;
+}) {
+  const reduce = useReducedMotion();
+  const cx = item.x + item.w / 2 - 0.5;
+  const cy = item.y + item.h / 2 - 0.5;
+  const back = item.depth;
+  const dist = Math.hypot(cx, cy);
+
+  const stack = useMotionValue(stacked ? 1 : 0);
+  useEffect(() => {
+    const c = animate(
+      stack,
+      stacked ? 1 : 0,
+      stacked
+        ? { type: "spring", stiffness: 150, damping: 18, delay: reduce ? 0 : dist * 0.12 + back * 0.04 }
+        : { type: "spring", stiffness: 200, damping: 26 },
+    );
+    return () => c.stop();
+  }, [stacked, stack, dist, back, reduce]);
+
+  const x = useTransform([travel, stack], ([t, s]: number[]) => {
+    const a = clamp1(t);
+    return (cx * (a * SPREAD - s * pull) + t * (back - 0.4) * 0.3) * frame.w;
+  });
+  const y = useTransform([travel, stack], ([t, s]: number[]) => {
+    const a = clamp1(t);
+    // stacked items settle slightly up the pile the further back they sit
+    return (cy * (a * SPREAD * 0.8 - s * pull) - a * back * 0.12 - s * back * 0.05) * frame.h;
+  });
+  const scale = useTransform([travel, stack], ([t, s]: number[]) => 1 - clamp1(t) * back * 0.14 + s * (0.06 - back * 0.1));
+  const filter = useTransform([travel, stack], ([t, s]: number[]) => {
+    const rest = Math.max(0, back - 0.4) * (3 + s * 2); // back items: soft when stacked, softer still on the way
+    const b = rest + clamp1(t) * (0.5 + back * 6);
+    return b < 0.05 ? "none" : `blur(${b.toFixed(2)}px)`;
+  });
+
+  const idle = IDLE[item.idle];
+  const live = focus && stacked && !reduce && item.idle !== "none";
+
+  return (
+    <motion.div
+      className="absolute"
+      style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, width: `${item.w * 100}%`, height: `${item.h * 100}%`, x, y, scale, filter }}
+    >
+      <motion.img
+        src={item.src}
+        alt=""
+        draggable={false}
+        decoding="async"
+        className="pointer-events-none block size-full select-none"
+        style={{ transformOrigin: idle.origin }}
+        initial={false}
+        animate={live ? idle.to : { y: "0%", rotate: 0 }}
+        transition={(live ? { duration: idle.duration + index * 0.35, repeat: Infinity, ease: "easeInOut", delay: 0.3 + index * 0.12 } : { duration: 0.5 }) as Transition}
+      />
+    </motion.div>
+  );
 }
 
 /**
- * A discipline illustration. The SVG is inlined so its own CSS animations
- * (LED glow, crane hook swing, wifi ping, …) can be paused when the scene
- * is not focused; it blurs into view once loaded.
+ * A discipline illustration, composed from its separate objects
+ * (public/disciplines/<id>/*.svg, built by scripts/split-items.mjs).
+ * The art keeps SCENE_ASPECT and is contained in the box it is given.
  */
-export function DisciplineArt({ id, focus = false, className }: { id: DisciplineId; focus?: boolean; className?: string }) {
-  const [svg, setSvg] = useState<{ id: DisciplineId; markup: string } | null>(null);
+export function DisciplineArt({
+  id,
+  focus = false,
+  stacked = true,
+  travel,
+  className,
+}: {
+  id: DisciplineId;
+  /** the centred scene: plays its idle loops */
+  focus?: boolean;
+  /** items gathered into one overlapping pile; false = spread out */
+  stacked?: boolean;
+  /** distance from the carousel centre in slots; omitted = resting in place */
+  travel?: MotionValue<number>;
+  className?: string;
+}) {
+  const still = useMotionValue(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const [frame, setFrame] = useState({ w: 0, h: 0 });
 
-  useEffect(() => {
-    let alive = true;
-    loadScene(id).then((markup) => alive && setSvg({ id, markup }));
-    // warm the other scenes so swiping never shows an empty slot
-    SCENE_IDS.forEach(loadScene);
-    return () => {
-      alive = false;
-    };
-  }, [id]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setFrame({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-  const ready = svg?.id === id && svg.markup !== "";
   return (
-    <motion.div
-      className={`disc-art ${className ?? ""}`}
-      data-focus={focus}
-      aria-hidden="true"
-      initial={false}
-      animate={ready ? { opacity: 1, scale: 1, filter: "blur(0px)" } : { opacity: 0, scale: 0.94, filter: "blur(12px)" }}
-      transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-      dangerouslySetInnerHTML={ready ? { __html: svg.markup } : undefined}
-    />
+    <div className={`grid place-items-center [container-type:size] ${className ?? ""}`} aria-hidden="true">
+      <div ref={ref} className="relative" style={{ width: `min(100cqw, ${SCENE_ASPECT} * 100cqh)`, aspectRatio: SCENE_ASPECT }}>
+        {frame.w > 0 &&
+          sceneItems[id].map((item, i) => (
+            <Item key={item.id} item={item} index={i} travel={travel ?? still} stacked={stacked} pull={STACK[id]} frame={frame} focus={focus} />
+          ))}
+      </div>
+    </div>
   );
 }
 
